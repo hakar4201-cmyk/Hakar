@@ -18,6 +18,8 @@ class OverlayService : Service() {
 
     private var lastX = 0
     private var lastY = 0
+    private var rectWidth = 240
+    private var rectHeight = 120
 
     override fun onCreate() {
         super.onCreate()
@@ -43,11 +45,22 @@ class OverlayService : Service() {
             text = "SCAN"
             setOnClickListener {
                 result.text = "SCANNING..."
+
                 ScreenCaptureService.captureNext { bitmap ->
-                    NumberDetector().scan(bitmap) { number ->
+                    val x = params.x.coerceIn(0, bitmap.width - 1)
+                    val y = params.y.coerceIn(0, bitmap.height - 1)
+
+                    val width = rectWidth.coerceAtMost(bitmap.width - x)
+                    val height = rectHeight.coerceAtMost(bitmap.height - y)
+
+                    val crop = Bitmap.createBitmap(bitmap, x, y, width, height)
+                    bitmap.recycle()
+
+                    NumberDetector().scan(crop) { number ->
                         result.post {
                             result.text = number
                         }
+                        crop.recycle()
                     }
                 }
             }
@@ -55,7 +68,7 @@ class OverlayService : Service() {
 
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(rectangle, LinearLayout.LayoutParams(240, 120))
+            addView(rectangle, LinearLayout.LayoutParams(rectWidth, rectHeight))
             addView(scan)
         }
 
