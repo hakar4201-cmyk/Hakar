@@ -1,4 +1,3 @@
-
 package com.hakar
 
 import android.accessibilityservice.AccessibilityService
@@ -13,8 +12,8 @@ class AutoTapAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: AutoTapAccessibilityService? = null
 
-        fun tap(x: Int, y: Int): Boolean {
-            return instance?.performTap(x, y) ?: false
+        fun tapTogether(points: List<Pair<Int, Int>>): Boolean {
+            return instance?.performTaps(points) ?: false
         }
     }
 
@@ -23,20 +22,22 @@ class AutoTapAccessibilityService : AccessibilityService() {
         instance = this
     }
 
-    private fun performTap(x: Int, y: Int): Boolean {
-        if (Build.VERSION.SDK_INT < 24) return false
+    private fun performTaps(points: List<Pair<Int, Int>>): Boolean {
+        if (Build.VERSION.SDK_INT < 24 || points.isEmpty()) return false
 
-        val path = Path().apply {
-            moveTo(x.toFloat(), y.toFloat())
-        }
+        val builder = GestureDescription.Builder()
 
-        val gesture = GestureDescription.Builder()
-            .addStroke(
+        points.forEach { (x, y) ->
+            val path = Path().apply {
+                moveTo(x.toFloat(), y.toFloat())
+            }
+
+            builder.addStroke(
                 GestureDescription.StrokeDescription(path, 0, 100)
             )
-            .build()
+        }
 
-        return dispatchGesture(gesture, null, null)
+        return dispatchGesture(builder.build(), null, null)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
