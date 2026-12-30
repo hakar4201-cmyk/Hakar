@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.*
 import android.view.*
 import android.widget.*
+import kotlin.math.abs
 
 class OverlayService : Service() {
 
@@ -17,7 +18,6 @@ class OverlayService : Service() {
     private lateinit var result: TextView
     private lateinit var scanButton: Button
     private lateinit var noteWindow: LinearLayout
-    private lateinit var noteParams: WindowManager.LayoutParams
     private lateinit var params: WindowManager.LayoutParams
 
     private val handler = Handler(Looper.getMainLooper())
@@ -27,6 +27,7 @@ class OverlayService : Service() {
     private var running = false
     private var lastX = 0
     private var lastY = 0
+
     private val rectWidth = 240
     private val rectHeight = 120
 
@@ -34,7 +35,7 @@ class OverlayService : Service() {
         override fun run() {
             if (!running) return
             scanNow()
-            handler.postDelayed(this, 15000)
+            handler.postDelayed(this, 45000)
         }
     }
 
@@ -61,11 +62,8 @@ class OverlayService : Service() {
         scanButton = Button(this).apply {
             text = "START"
             setOnClickListener {
-                if (running) {
-                    stopScanning()
-                } else {
-                    startScanning()
-                }
+                if (running) stopScanning()
+                else startScanning()
             }
         }
 
@@ -120,7 +118,7 @@ class OverlayService : Service() {
         }
 
         val list = TextView(this).apply {
-            text = "Hak = []"
+            text = "Hak = []\nA = ..."
             textSize = 17f
             setTextColor(Color.WHITE)
             setPadding(12, 8, 12, 12)
@@ -139,7 +137,7 @@ class OverlayService : Service() {
             })
         }
 
-        noteParams = WindowManager.LayoutParams(
+        val noteParams = WindowManager.LayoutParams(
             260,
             300,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -152,19 +150,29 @@ class OverlayService : Service() {
         }
 
         wm.addView(noteWindow, noteParams)
-
         noteWindow.tag = list
     }
 
     private fun updateHak() {
         val list = noteWindow.tag as TextView
-        list.text = "Hak = [" + hak.joinToString(", ") + "]"
+
+        val answer = if (hak.size >= 4) {
+            val a = hak.map { it.toDouble() }
+            if (a[2] == 0.0) {
+                "DIVISION BY ZERO"
+            } else {
+                abs((a[0] + a[1] / a[2] - a[3]).toInt()).toString()
+            }
+        } else {
+            "WAITING FOR 4 NUMBERS"
+        }
+
+        list.text = "Hak = [${hak.joinToString(", ")}]\n\nA = $answer"
     }
 
     private fun startScanning() {
         running = true
         scanButton.text = "STOP"
-        result.text = "..."
         scanRunnable.run()
     }
 
@@ -180,6 +188,7 @@ class OverlayService : Service() {
         ScreenCaptureService.captureNext { bitmap ->
             val x = params.x.coerceIn(0, bitmap.width - 1)
             val y = params.y.coerceIn(0, bitmap.height - 1)
+
             val width = rectWidth.coerceAtMost(bitmap.width - x)
             val height = rectHeight.coerceAtMost(bitmap.height - y)
 
@@ -194,6 +203,11 @@ class OverlayService : Service() {
 
                     if (number != "NOT FOUND" && number != "ERROR") {
                         hak.add(0, number)
+
+                        if (hak.size > 5) {
+                            hak.removeAt(hak.lastIndex)
+                        }
+
                         updateHak()
                     }
                 }
